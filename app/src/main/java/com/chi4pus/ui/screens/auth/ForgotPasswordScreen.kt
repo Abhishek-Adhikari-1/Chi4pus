@@ -1,5 +1,6 @@
 package com.chi4pus.ui.screens.auth
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -8,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -40,14 +44,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chi4pus.R
+import com.chi4pus.repo.UserRepoImpl
 import com.chi4pus.ui.components.MyTextField
 import com.chi4pus.viewmodel.AuthViewModel
+import com.chi4pus.viewmodel.UserViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ForgotPasswordScreen(
     onNavigateBack: () -> Unit
 ) {
+    val userViewModel = remember { UserViewModel(UserRepoImpl()) }
+    val context = LocalContext.current
+    var isLoading by rememberSaveable { mutableStateOf(false) }
+
     var email by rememberSaveable { mutableStateOf("") }
     var emailSent by rememberSaveable { mutableStateOf(false) }
 
@@ -69,8 +79,21 @@ fun ForgotPasswordScreen(
 
         firstFocus?.requestFocus()
 
+        isLoading = true
+
         if (emailError == null) {
-            emailSent = true
+            userViewModel.forgetPassword(email) { success, message ->
+                if (success) {
+                    emailSent = true
+                } else {
+                    isLoading = false
+                    Toast.makeText(
+                        context,
+                        message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
         }
     }
 
@@ -146,9 +169,16 @@ fun ForgotPasswordScreen(
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(50.dp),
+                    enabled = !isLoading,
                 ) {
-                    Text("Send Reset Link", fontSize = 16.sp)
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                        )
+                    } else {
+                        Text("Send Reset Link", fontSize = 16.sp)
+                    }
                 }
             } else {
                 Text(

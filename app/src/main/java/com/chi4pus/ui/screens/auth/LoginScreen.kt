@@ -1,5 +1,6 @@
 package com.chi4pus.ui.screens.auth
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,10 +13,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -43,16 +45,22 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chi4pus.R
+import com.chi4pus.repo.UserRepoImpl
 import com.chi4pus.ui.components.MyTextField
 import com.chi4pus.viewmodel.AuthViewModel
+import com.chi4pus.viewmodel.UserViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginScreen(
     onNavigateToSignup: () -> Unit,
     onNavigateToForgotPassword: () -> Unit,
-    onLoginSuccess: () -> Unit
+    onLoginSuccess: () -> Unit,
 ) {
+    val userViewModel = remember { UserViewModel(UserRepoImpl()) }
+    val context = LocalContext.current
+    var isLoading by rememberSaveable { mutableStateOf(false) }
+
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -82,8 +90,23 @@ fun LoginScreen(
 
         firstFocus?.requestFocus()
 
-        if (listOf(emailError, passwordError).all { it == null }) {
-            onLoginSuccess()
+        if (listOf(emailError, passwordError).any { it != null }) {
+            return
+        }
+
+        isLoading = true
+
+        userViewModel.login(email, password) { success, message ->
+            if (success) {
+                onLoginSuccess()
+            } else {
+                isLoading = false
+                Toast.makeText(
+                    context,
+                    message,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
@@ -139,8 +162,7 @@ fun LoginScreen(
                             painter = painterResource(if (passwordVisible) R.drawable.eye else R.drawable.eye_off),
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
-
-                            )
+                        )
                     }
                 },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -149,9 +171,9 @@ fun LoginScreen(
                     keyboardType = KeyboardType.Password,
                     capitalization = KeyboardCapitalization.None,
                 ),
-                keyboardActions = KeyboardActions(
-                    onDone = { submitLogin() },
-                ),
+//                keyboardActions = KeyboardActions(
+//                    onDone = { submitLogin() },
+//                ),
                 isError = passwordError != null,
                 supportingText = { passwordError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
             )
@@ -176,9 +198,16 @@ fun LoginScreen(
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(50.dp),
+                enabled = !isLoading
             ) {
-                Text("Login", fontSize = 16.sp)
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                    )
+                } else {
+                    Text("Login", fontSize = 16.sp)
+                }
             }
 
             Spacer(Modifier.height(16.dp))

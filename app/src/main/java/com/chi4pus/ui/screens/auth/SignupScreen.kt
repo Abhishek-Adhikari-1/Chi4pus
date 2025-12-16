@@ -1,5 +1,6 @@
 package com.chi4pus.ui.screens.auth
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,10 +13,10 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -43,8 +45,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chi4pus.R
+import com.chi4pus.model.UserModel
+import com.chi4pus.repo.UserRepoImpl
 import com.chi4pus.ui.components.MyTextField
 import com.chi4pus.viewmodel.AuthViewModel
+import com.chi4pus.viewmodel.UserViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +57,10 @@ fun SignupScreen(
     onNavigateToLogin: () -> Unit,
     onSignupSuccess: () -> Unit
 ) {
+    val userViewModel = remember { UserViewModel(UserRepoImpl()) }
+    val context = LocalContext.current
+    var isLoading by rememberSaveable { mutableStateOf(false) }
+
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -99,11 +108,47 @@ fun SignupScreen(
             if (firstFocus == null) firstFocus = confirmPasswordFocusRequester
         } else confirmPasswordError = null
 
-
         firstFocus?.requestFocus()
 
-        if (listOf(nameError, emailError, passwordError, confirmPasswordError).all { it == null }) {
-            onSignupSuccess()
+        if (listOf(nameError, emailError, passwordError, confirmPasswordError).any { it != null }) {
+            return
+        }
+
+        isLoading = true
+
+        userViewModel.register(email, password) { success, message, userId ->
+            if (success) {
+                val userModel = UserModel(
+                    id = userId,
+                    fullName = name,
+                    email = email,
+                )
+
+                userViewModel.addUserToDatabase(userId, userModel) { dbSuccess, dbMessage ->
+                    if (dbSuccess) {
+                        Toast.makeText(
+                            context,
+                            "Account created successfully",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        onSignupSuccess()
+                    } else {
+                        isLoading = false
+                        Toast.makeText(
+                            context,
+                            dbMessage,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            } else {
+                isLoading = false
+                Toast.makeText(
+                    context,
+                    message,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
@@ -224,9 +269,9 @@ fun SignupScreen(
                     keyboardType = KeyboardType.Password,
                     capitalization = KeyboardCapitalization.None,
                 ),
-                keyboardActions = KeyboardActions(
-                    onDone = { submitSignup() },
-                ),
+//                keyboardActions = KeyboardActions(
+//                    onDone = { if (!isLoading) submitSignup() },
+//                ),
                 isError = confirmPasswordError != null,
                 supportingText = { confirmPasswordError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
             )
@@ -238,9 +283,16 @@ fun SignupScreen(
                 shape = MaterialTheme.shapes.large,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
+                    .height(50.dp),
+                enabled = !isLoading,
             ) {
-                Text("Sign Up", fontSize = 16.sp)
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                    )
+                } else {
+                    Text("Sign Up", fontSize = 16.sp)
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))

@@ -2,4 +2,13 @@
 <resources>
 
     <style name="Theme.Chi4pus" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.CustomChi4pusSplashScreen" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/surface</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_wrapper</item>
+        <!--        <item name="windowSplashScreenAnimationDuration">500</item>-->
+        <item name="postSplashScreenTheme">@style/Theme.Chi4pus</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
 </resources>
